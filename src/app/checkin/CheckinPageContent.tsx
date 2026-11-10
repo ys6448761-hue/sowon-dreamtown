@@ -87,7 +87,7 @@ export default function CheckinPageContent() {
   const [step, setStep] = useState<Step>(1);
 
   // 입력값
-  const [pin, setPin] = useState(""); // PHX-WISHART-009: 별빛항로 확인번호
+  const [voucherCode, setVoucherCode] = useState(""); // PHX-WISHART-014: 별빛항로 이용번호
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -247,7 +247,7 @@ export default function CheckinPageContent() {
       if (trimPhone) body.append("phone", trimPhone);
       body.append("photo", photoFile);
       body.append("wish", trimWish);
-      body.append("pin", pin); // PHX-WISHART-009
+      body.append("voucherCode", voucherCode); // PHX-WISHART-014
 
       const res = await fetch("/api/checkin", { method: "POST", body });
 
@@ -367,7 +367,7 @@ export default function CheckinPageContent() {
           </section>
         )}
 
-        {/* Step 1.5: 별빛항로 확인번호 (PHX-WISHART-009) */}
+        {/* Step 1.5: 별빛항로 이용번호 (PHX-WISHART-014) */}
         {step === 1.5 && (
           <section>
             {status === "error" && errorMsg && (
@@ -376,34 +376,38 @@ export default function CheckinPageContent() {
               </div>
             )}
             <h2 className="text-center text-lg font-semibold text-gray-800">
-              별빛항로 확인번호
+              별빛항로 이용번호
             </h2>
             <p className="mt-2 text-center text-sm leading-relaxed text-gray-400">
               별빛항로 패키지 구매 시 받으신
               <br />
-              확인번호를 입력해 주세요.
+              10자리 이용번호를 입력해 주세요.
             </p>
 
             <input
-              value={pin}
+              value={voucherCode}
               onChange={(e) => {
-                setPin(e.target.value);
+                setVoucherCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""));
                 if (status === "error") { setStatus("idle"); setErrorMsg(""); }
               }}
-              type="password"
-              inputMode="numeric"
-              placeholder="확인번호 입력"
-              className="mt-6 w-full rounded-xl border border-[#9B87F5]/30 bg-white px-4 py-3 text-sm text-gray-800 placeholder-gray-300 outline-none focus:border-[#9B87F5] focus:ring-1 focus:ring-[#9B87F5]/40 tracking-widest text-center"
+              type="text"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={10}
+              placeholder="이용번호 입력"
+              className="mt-6 w-full rounded-xl border border-[#9B87F5]/30 bg-white px-4 py-3 text-sm text-gray-800 placeholder-gray-300 outline-none focus:border-[#9B87F5] focus:ring-1 focus:ring-[#9B87F5]/40 tracking-widest text-center font-mono"
             />
 
             <button
               onClick={() => {
-                if (!pin.trim()) return;
+                if (voucherCode.trim().length !== 10) return;
                 setStatus("idle");
                 setErrorMsg("");
                 setStep(2);
               }}
-              disabled={!pin.trim()}
+              disabled={voucherCode.trim().length !== 10}
               className="mt-6 w-full rounded-full bg-[#9B87F5] py-3 text-sm font-medium text-white disabled:opacity-40"
             >
               다음
