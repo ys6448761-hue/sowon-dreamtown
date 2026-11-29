@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { isAdmin } from "@/lib/admin";
+import { isAdminSession } from "@/lib/admin";
 import { sendSlackAlerts } from "@/lib/slack";
 import { TEMPLATE_TYPES } from "@/lib/redirect-templates";
 
@@ -48,7 +48,7 @@ function computeKpi(logs: LogRow[]) {
 export async function GET(request: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!isAdmin(session.user.name)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!isAdminSession(session)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const rangeParam = request.nextUrl.searchParams.get("range") ?? "7d";
   const days = rangeParam === "30d" ? 30 : 7;

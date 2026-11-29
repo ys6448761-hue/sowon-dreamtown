@@ -11,7 +11,8 @@
 import { useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { isAdmin } from "@/lib/admin";
+import { isAdminSession } from "@/lib/admin";
+import AdminGithubSignIn from "@/components/admin/AdminGithubSignIn";
 
 type IssuedVoucher = { id: string; code: string; expiresAt: string; status: string };
 
@@ -59,7 +60,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function VoucherAdminPage() {
   const { data: session, status: sessionStatus } = useSession();
-  const admin = sessionStatus !== "loading" && isAdmin(session?.user?.name);
+  const admin = sessionStatus !== "loading" && isAdminSession(session);
 
   // 발급 폼
   const [channel, setChannel] = useState("smartstore");
@@ -180,7 +181,7 @@ export default function VoucherAdminPage() {
   if (!admin) {
     return (
       <main className="py-12 text-center">
-        <p className="text-lg font-medium text-red-600">접근 권한이 없습니다</p>
+        <p className="text-lg font-medium text-red-600">접근 권한이 없습니다</p><AdminGithubSignIn />
       </main>
     );
   }
