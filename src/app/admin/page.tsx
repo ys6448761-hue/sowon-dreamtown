@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { isAdminSession } from "@/lib/admin";
+import AdminGithubSignIn from "@/components/admin/AdminGithubSignIn";
 
 type Event = {
   id: string;
@@ -33,7 +34,7 @@ export default function AdminPage() {
   if (!admin) {
     return (
       <main className="py-12 text-center">
-        <p className="text-lg font-medium text-red-600">접근 권한이 없습니다</p>
+        <p className="text-lg font-medium text-red-600">접근 권한이 없습니다</p><AdminGithubSignIn />
       </main>
     );
   }

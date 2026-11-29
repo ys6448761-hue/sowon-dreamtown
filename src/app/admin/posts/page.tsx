@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { isAdminSession } from "@/lib/admin";
+import AdminGithubSignIn from "@/components/admin/AdminGithubSignIn";
 import { useEffect, useState } from "react";
 
 type ReviewPost = {
@@ -46,7 +47,7 @@ export default function AdminPostsPage() {
   if (!admin) {
     return (
       <main className="py-12 text-center">
-        <p className="text-lg font-medium text-red-600">접근 권한이 없습니다</p>
+        <p className="text-lg font-medium text-red-600">접근 권한이 없습니다</p><AdminGithubSignIn />
       </main>
     );
   }
