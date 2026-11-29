@@ -140,6 +140,12 @@ function makeMockStar(overrides: {
     updatedAt: new Date(),
     visitorName: null,
     photoUrl: null,
+    voucher: null, // WISHART-014: 이용권 미연결 별 (nullable 관계)
+    phone: null,
+    wishImageUrl: null,
+    wishImageStatus: "pending", // schema default
+    wishImageRevealedAt: null,
+    wishImageAttempts: 0, // schema default
   };
 }
 

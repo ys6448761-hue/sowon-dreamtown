@@ -95,6 +95,12 @@ function makeMockStar(overrides: {
     starStage: 1,
     visitorName: null,
     photoUrl: null,
+    voucher: null, // WISHART-014: 이용권 미연결 별 (nullable 관계)
+    phone: null,
+    wishImageUrl: null,
+    wishImageStatus: "pending", // schema default
+    wishImageRevealedAt: null,
+    wishImageAttempts: 0, // schema default
     guestIdentityId: overrides.guestIdentityId !== undefined
       ? overrides.guestIdentityId
       : makeId(),
