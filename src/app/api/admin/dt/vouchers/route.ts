@@ -15,7 +15,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { isAdmin } from "@/lib/admin";
+import { isAdminSession } from "@/lib/admin";
 import {
   generateVoucherCode,
   hashVoucherCode,
@@ -27,7 +27,7 @@ async function requireAdmin() {
   if (!session?.user) {
     return { denied: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) as NextResponse, session: null };
   }
-  if (!isAdmin(session.user.name)) {
+  if (!isAdminSession(session)) {
     return { denied: NextResponse.json({ error: "Forbidden" }, { status: 403 }) as NextResponse, session: null };
   }
   return { denied: null, session };

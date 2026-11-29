@@ -11,7 +11,7 @@
 import { useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { isAdmin } from "@/lib/admin";
+import { isAdminSession } from "@/lib/admin";
 
 type IssuedVoucher = { id: string; code: string; expiresAt: string; status: string };
 
@@ -59,7 +59,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function VoucherAdminPage() {
   const { data: session, status: sessionStatus } = useSession();
-  const admin = sessionStatus !== "loading" && isAdmin(session?.user?.name);
+  const admin = sessionStatus !== "loading" && isAdminSession(session);
 
   // 발급 폼
   const [channel, setChannel] = useState("smartstore");

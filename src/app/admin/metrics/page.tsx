@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { isAdmin } from "@/lib/admin";
+import { isAdminSession } from "@/lib/admin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart, Bar, LineChart, Line,
@@ -57,7 +57,7 @@ export default function AdminMetricsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const admin = authStatus !== "loading" && isAdmin(session?.user?.name);
+  const admin = authStatus !== "loading" && isAdminSession(session);
   const abortRef = useRef<AbortController | null>(null);
 
   const fetchMetrics = useCallback(async (r: string) => {

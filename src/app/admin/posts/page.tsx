@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { isAdmin } from "@/lib/admin";
+import { isAdminSession } from "@/lib/admin";
 import { useEffect, useState } from "react";
 
 type ReviewPost = {
@@ -28,7 +28,7 @@ export default function AdminPostsPage() {
   const [openRedirectId, setOpenRedirectId] = useState<string | null>(null);
   const [redirectReason, setRedirectReason] = useState("");
 
-  const admin = authStatus !== "loading" && isAdmin(session?.user?.name);
+  const admin = authStatus !== "loading" && isAdminSession(session);
 
   const fetchPosts = async () => {
     setLoading(true);

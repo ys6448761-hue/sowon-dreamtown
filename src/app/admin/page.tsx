@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
-import { isAdmin } from "@/lib/admin";
+import { isAdminSession } from "@/lib/admin";
 
 type Event = {
   id: string;
@@ -20,7 +20,7 @@ export default function AdminPage() {
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
 
-  const admin = status !== "loading" && isAdmin(session?.user?.name);
+  const admin = status !== "loading" && isAdminSession(session);
 
   const fetchEvents = async () => {
     const res = await fetch("/api/admin/events");
