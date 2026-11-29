@@ -27,6 +27,12 @@ import {
 import { logCheckinEvent } from "@/lib/utils/checkin-events";
 import { runWishartGeneration } from "@/lib/wishart/run-generation";
 import { checkPin, getClientIp } from "@/lib/utils/pin-guard";
+import {
+  hashVoucherCode,
+  checkVoucherRateLimit,
+  recordVoucherFailure,
+  clearVoucherAttempts,
+} from "@/lib/utils/voucher";
 
 const NAME_MAX = 50;
 const PHONE_MAX = 20;
@@ -196,14 +202,107 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // ── PIN gate — 별빛항로 구매자 전용 (PHX-WISHART-009) ──────────────────
-    // shouldResume 경로(기존 고객)는 이미 반환됨 → 여기는 신규 생성 전용.
-    // R2 업로드·AI 생성 등 비용 발생 전에 검증.
-    {
+    // ── 이용권 게이트 — PHX-WISHART-014 (voucherCode 우선) ───────────────────
+    // voucherCode 제공 시 이용권 검증. PIN 방식보다 먼저 평가.
+    // shouldResume/isAiComplete 경로는 이미 반환됨 → 여기는 신규 생성 전용.
+    const clientIp = getClientIp(req);
+    const rawVoucherCode = form.get("voucherCode");
+    const voucherCode = typeof rawVoucherCode === "string" ? rawVoucherCode.trim().toUpperCase() : null;
+
+    let pendingVoucherId: string | null = null; // 트랜잭션에서 사용할 이용권 ID
+
+    if (voucherCode) {
+      const rateResult = checkVoucherRateLimit(clientIp);
+      if (rateResult === "rate_limited") {
+        return NextResponse.json(
+          { error: "너무 많이 시도했습니다. 잠시 후 다시 시도해 주세요.", request_id: requestId },
+          { status: 429 },
+        );
+      }
+
+      const codeHash = hashVoucherCode(voucherCode);
+      const voucher = await prisma.dtWishartVoucher.findUnique({
+        where: { codeHash },
+        select: { id: true, status: true, expiresAt: true, starId: true },
+      });
+
+      if (!voucher) {
+        recordVoucherFailure(clientIp);
+        return NextResponse.json(
+          { error: "이용번호를 찾을 수 없습니다. 다시 확인해 주세요.", request_id: requestId },
+          { status: 403 },
+        );
+      }
+
+      if (voucher.status === "cancelled" || voucher.status === "refunded") {
+        recordVoucherFailure(clientIp);
+        return NextResponse.json(
+          { error: "사용할 수 없는 이용권입니다. DreamTown 운영팀에 문의해 주세요.", request_id: requestId },
+          { status: 403 },
+        );
+      }
+
+      if (voucher.expiresAt < new Date()) {
+        recordVoucherFailure(clientIp);
+        return NextResponse.json(
+          { error: "유효기간이 만료된 이용권입니다. DreamTown 운영팀에 문의해 주세요.", request_id: requestId },
+          { status: 403 },
+        );
+      }
+
+      if (voucher.status === "used") {
+        // 기기 변경 복구: 동일 이용권으로 기존 별을 다시 찾아줌
+        if (voucher.starId) {
+          const linkedStar = await prisma.dtStar.findUnique({
+            where: { id: voucher.starId },
+            select: { id: true, guestIdentityId: true },
+          });
+          if (linkedStar?.guestIdentityId) {
+            // 새 기기에 쿠키 재발급 (기존 identity의 token을 교체)
+            const newToken = generateGuestToken();
+            await prisma.dtGuestIdentity.update({
+              where: { id: linkedStar.guestIdentityId },
+              data: {
+                tokenHash: hashGuestToken(newToken),
+                lastUsedAt: new Date(),
+                expiresAt: calculateGuestIdentityExpiry(new Date()),
+              },
+            });
+            logCheckinEvent({ event: "checkin_resumed", starId: linkedStar.id, requestId });
+            clearVoucherAttempts(clientIp);
+            const recoveryResponse = NextResponse.json({
+              success: true,
+              starId: linkedStar.id,
+              isResuming: true,
+            });
+            recoveryResponse.cookies.set(GUEST_TOKEN_COOKIE_NAME, newToken, {
+              httpOnly: true,
+              secure: process.env.NODE_ENV === "production",
+              sameSite: "lax",
+              path: "/",
+              maxAge: GUEST_TOKEN_MAX_AGE_SECONDS,
+            });
+            return recoveryResponse;
+          }
+        }
+        // used + starId null: 이상 상태 (운영팀 개입 필요)
+        return NextResponse.json(
+          { error: "이미 사용된 이용권입니다. DreamTown 운영팀에 문의해 주세요.", request_id: requestId },
+          { status: 403 },
+        );
+      }
+
+      // unused + 유효 → 트랜잭션에서 원자적으로 사용 처리
+      clearVoucherAttempts(clientIp);
+      pendingVoucherId = voucher.id;
+
+    } else {
+      // ── PIN 게이트 — 이용권 미제공 시 기존 PIN 방식 (F3: PIN 제거 전까지 유지) ──
       const rawPin = form.get("pin");
       const pin = typeof rawPin === "string" ? rawPin.trim() : null;
-      const pinResult = checkPin(pin, getClientIp(req));
-      if (pinResult === "not_configured") {
+      const pinResult = checkPin(pin, clientIp);
+      if (pinResult === "not_configured" && !pendingVoucherId) {
+        // 이용권도 PIN도 없음 → 접근 차단
         return NextResponse.json(
           { error: "service unavailable", request_id: requestId },
           { status: 503 },
@@ -297,6 +396,19 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      // PHX-WISHART-014: 이용권 원자적 사용 처리
+      // WHERE status=unused AND id=pendingVoucherId → CAS (동시 사용 차단)
+      if (pendingVoucherId) {
+        const updateResult = await tx.dtWishartVoucher.updateMany({
+          where: { id: pendingVoucherId, status: "unused" },
+          data: { status: "used", usedAt: now, starId: newStarId },
+        });
+        if (updateResult.count === 0) {
+          // 동시 요청에서 이미 사용됨 → 트랜잭션 롤백
+          throw new Error("VOUCHER_CONCURRENT_USE");
+        }
+      }
+
       await tx.dtWish.create({
         data: {
           id: crypto.randomUUID(),
@@ -342,6 +454,12 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (err) {
+    if (err instanceof Error && err.message === "VOUCHER_CONCURRENT_USE") {
+      return NextResponse.json(
+        { error: "이미 사용된 이용권입니다. DreamTown 운영팀에 문의해 주세요.", request_id: requestId },
+        { status: 409 },
+      );
+    }
     return serverError("checkin POST", err, requestId);
   }
 }

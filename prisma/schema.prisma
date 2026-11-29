@@ -207,11 +207,13 @@ model DtStar {
   journals    DtJournal[]
   nanums      DtNanum[]
   connections DtConnection[]
+  voucher     DtWishartVoucher? // PHX-WISHART-014: 연결된 이용권 (nullable — 기존 별 보호)
 
   @@index([userId])
   @@index([guestIdentityId])
   @@map("dt_stars")
 }
+
 
 model DtWish {
   id        String   @id
@@ -265,6 +267,44 @@ model DtConnection {
 
   @@index([starId, acknowledged])
   @@map("dt_connections")
+}
+
+// ── PHX-WISHART-014: 별빛항로 주문별 고유 이용권 ─────────────────────────────
+
+model DtWishartOrder {
+  id        String   @id @default(cuid())
+  channel   String   // smartstore | commerce | other
+  hotelCode String   // kenny | ramada | other
+  quantity  Int      // 구매 인원수 (발급 이용권 개수와 일치)
+  orderRef  String?  // 외부 주문 식별자 (PII 미포함)
+  status    String   @default("active") // active | cancelled | refunded
+  createdAt DateTime @default(now())
+  createdBy String   // 발급 관리자
+
+  vouchers DtWishartVoucher[]
+
+  @@index([status])
+  @@map("dt_wishart_orders")
+}
+
+model DtWishartVoucher {
+  id          String    @id @default(cuid())
+  orderId     String
+  order       DtWishartOrder @relation(fields: [orderId], references: [id])
+  codeHash    String    @unique // SHA-256(원문 코드) — 원문 미저장
+  status      String    @default("unused") // unused | used | cancelled | refunded
+  expiresAt   DateTime  // F1: 발급 후 30일
+  usedAt      DateTime?
+  cancelledAt DateTime?
+
+  starId String?  @unique // 1:1 — 1이용권 = 1별 (nullable — 미사용 이용권)
+  star   DtStar?  @relation(fields: [starId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([status, expiresAt])
+  @@map("dt_wishart_vouchers")
 }
 
 model AdminLog {
