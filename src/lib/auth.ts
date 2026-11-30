@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
+import { githubProviderConfig } from "./githubOAuth";
 import {
   USER_ROLE,
   roleFromToken,
@@ -12,10 +13,9 @@ import { prisma } from "./prisma";
 
 // GitHub OAuth 는 Client ID 와 Secret 이 모두 있을 때만 등록한다 (미설정이면 fail-closed).
 function githubProviders() {
-  const clientId = process.env.AUTH_GITHUB_ID;
-  const clientSecret = process.env.AUTH_GITHUB_SECRET;
-  if (!clientId || !clientSecret) return [];
-  return [GitHub({ clientId, clientSecret })];
+  const config = githubProviderConfig(process.env);
+  if (!config) return [];
+  return [GitHub(config)];
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
