@@ -68,9 +68,12 @@ export default function AdminPage() {
     <main>
       <div className="mb-6 flex items-center justify-between">
         <h2 className="text-xl font-bold">Admin</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/admin/metrics" className="rounded-lg border border-purple-400 px-4 py-2 text-sm text-purple-600 hover:bg-purple-50">
             메트릭스
+          </Link>
+          <Link href="/admin/vouchers" className="rounded-lg border border-indigo-400 px-4 py-2 text-sm text-indigo-600 hover:bg-indigo-50">
+            이용권 관리
           </Link>
           <Link href="/admin/posts" className="rounded-lg bg-purple-500 px-4 py-2 text-sm text-white hover:bg-purple-600">
             나눔 검토
